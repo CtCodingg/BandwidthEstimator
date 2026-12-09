@@ -37,15 +37,19 @@ struct Config
 
 /**
  * @brief Condition of the channel, used by IAlgorithm to estimate its total rate.
- * 		  Carries no per-stream information; it is the aggregate an algorithm call sees.
+ * 		  Carries no per-stream information; it is the aggregate of all streams an algorithm call
+ * 		  sees, built by the Estimator from the latest StreamInput of every known stream.
  *
  * @ingroup BandwidthEstimator
 */
 struct Input
 {
-	double rtt_ms = 0.0; ///< Round-trip time in milliseconds, must be > 0.
-	double drop_rate_percent = 0.0; ///< Share of lost packets in percent, 0 to 100.
-	double receive_rate_bps = 0.0; ///< Currently received data rate of the channel in bit/s, must be >= 0.
+	double rtt_ms = 0.0; ///< Round-trip time of the channel in milliseconds, receive-rate weighted mean of
+	                     ///< all streams' rtt_ms. Must be > 0.
+	double drop_rate_percent = 0.0; ///< Share of lost packets of the channel in percent, receive-rate weighted
+	                                ///< mean of all streams' drop_rate_percent. 0 to 100.
+	double receive_rate_bps = 0.0; ///< Currently received data rate of the channel in bit/s, sum of all
+	                               ///< streams' receive_rate_bps. Must be >= 0.
 };
 
 /**
@@ -59,6 +63,8 @@ struct StreamInput
 	double receive_rate_bps = 0.0; ///< Currently received data rate of this stream in bit/s, must be >= 0.
 	double weight = 1.0; ///< Share of the channel this stream gets, relative to the other streams' weights. Must be > 0.
 	double max_rate_bps = std::numeric_limits<double>::infinity(); ///< Upper bound of the output rate. Must be > 0.
+	double rtt_ms = 0.0; ///< Round-trip time measured for this stream in milliseconds, must be > 0.
+	double drop_rate_percent = 0.0; ///< Share of lost packets of this stream in percent, 0 to 100.
 };
 
 /**

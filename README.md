@@ -1,9 +1,28 @@
 # BandwidthEstimator
 
+## Inputs
+
+All measurements arrive per stream through one method, `Estimator::UpdateStream(StreamInput)`:
+`receive_rate_bps`, `weight`, `max_rate_bps` and the stream's own `rtt_ms` and `drop_rate_percent`.
+There is no global channel condition to set.
+
+The algorithm still estimates the total rate of the shared channel, which is then split among the
+streams by weight. The channel condition it sees is aggregated from the latest values of all known
+streams:
+
+- `receive_rate_bps`: sum of the streams' receive rates
+- `rtt_ms`, `drop_rate_percent`: mean of the streams' values, weighted by their receive rate, so a
+  stream carrying more traffic has a proportionally larger say (plain mean while every stream's
+  receive rate is 0)
+
+Removing a stream, or its timeout, also removes its RTT and drop rate from the aggregate.
+
 ## Record and replay
 
 Format: `step,kind,streamId,rttMs,dropRatePercent,receiveRateBps,weight,maxRateBps,estimatedRateBps`,
-one line per event, `kind` is `channel`, `stream`, `remove` or `output`. Since the estimator
+one line per event, `kind` is `stream`, `remove` or `output`. `stream` lines carry the stream's own
+`rttMs` and `dropRatePercent`. Recordings with `channel` lines, from before RTT and drop rate became
+per-stream values, are rejected by `Player`. Since the estimator
 recalculates on its own background thread against the wall clock, replay reproduces the recorded
 *inputs* exactly but, unlike a purely stateless estimator, cannot promise bit-identical outputs -
 which is also why `RecordOutput()` checkpoints are meant to be compared with a delta, not asserted
@@ -85,6 +104,8 @@ TFRC's - they may need adjusting per link; the RTT baseline only ever decreases,
 route change to a higher-latency path is read as sustained congestion until the process restarts.
 
 ## SRT mapping
+
+Per stream, i.e. from the statistics of each SRT socket separately:
 
 | Input               | SRT statistics (receiver, per interval)                 |
 |---------------------|----------------------------------------------------------|

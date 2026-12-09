@@ -9,7 +9,7 @@
 namespace bwe
 {
 
-/// Writes the events accepted by Estimator (UpdateChannel/UpdateStream/RemoveStream), plus
+/// Writes the events accepted by Estimator (UpdateStream/RemoveStream), plus
 /// optionally a computed Estimator::Outputs() value as a checkpoint, as CSV, one line per event,
 /// in call order. Thread-safe.
 /// Values use '.' as decimal separator and full precision, so a replay feeds identical values.
@@ -24,11 +24,8 @@ public:
 	/// @throws std::runtime_error if writing fails.
 	explicit Recorder(std::ostream& out);
 
-	/// Records a call to Estimator::UpdateChannel(). The step number starts at 1.
-	/// @throws std::runtime_error if writing fails.
-	void RecordChannel(double rtt_ms, double drop_rate_percent);
-
-	/// Records a call to Estimator::UpdateStream().
+	/// Records a call to Estimator::UpdateStream(), including the stream's RTT and drop rate. The
+	/// step number starts at 1.
 	/// @throws std::runtime_error if writing fails.
 	void RecordStream(const StreamInput& stream);
 

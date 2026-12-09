@@ -20,15 +20,10 @@ Recorder::Recorder(std::ostream& out)
 	}
 }
 
-void Recorder::RecordChannel(double rtt_ms, double drop_rate_percent)
-{
-	_WriteLine("channel", 0, rtt_ms, drop_rate_percent, 0.0, 0.0, 0.0, 0.0);
-}
-
 void Recorder::RecordStream(const StreamInput& stream)
 {
-	_WriteLine(
-		"stream", stream.stream_id, 0.0, 0.0, stream.receive_rate_bps, stream.weight, stream.max_rate_bps, 0.0);
+	_WriteLine("stream", stream.stream_id, stream.rtt_ms, stream.drop_rate_percent, stream.receive_rate_bps,
+		stream.weight, stream.max_rate_bps, 0.0);
 }
 
 void Recorder::RecordRemove(StreamId stream_id)

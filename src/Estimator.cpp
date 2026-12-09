@@ -41,23 +41,6 @@ Estimator::~Estimator()
 	}
 }
 
-void Estimator::UpdateChannel(double rtt_ms, double drop_rate_percent)
-{
-	if (!std::isfinite(rtt_ms) || rtt_ms <= 0.0)
-	{
-		throw std::invalid_argument("bwe::Estimator: rtt_ms must be > 0");
-	}
-	if (!std::isfinite(drop_rate_percent) || drop_rate_percent < 0.0 || drop_rate_percent > 100.0)
-	{
-		throw std::invalid_argument("bwe::Estimator: drop_rate_percent must be within 0 to 100");
-	}
-
-	std::lock_guard<std::mutex> lock(mutex_);
-	rtt_ms_ = rtt_ms;
-	drop_rate_percent_ = drop_rate_percent;
-	channel_set_ = true;
-}
-
 void Estimator::UpdateStream(const StreamInput& stream)
 {
 	if (!std::isfinite(stream.receive_rate_bps) || stream.receive_rate_bps < 0.0)
@@ -71,6 +54,15 @@ void Estimator::UpdateStream(const StreamInput& stream)
 	if (!(stream.max_rate_bps > 0.0)) // also rejects NaN; +infinity (no cap) passes
 	{
 		throw std::invalid_argument("bwe::Estimator: stream.max_rate_bps must be > 0");
+	}
+	if (!std::isfinite(stream.rtt_ms) || stream.rtt_ms <= 0.0)
+	{
+		throw std::invalid_argument("bwe::Estimator: stream.rtt_ms must be > 0");
+	}
+	if (!std::isfinite(stream.drop_rate_percent) || stream.drop_rate_percent < 0.0
+		|| stream.drop_rate_percent > 100.0)
+	{
+		throw std::invalid_argument("bwe::Estimator: stream.drop_rate_percent must be within 0 to 100");
 	}
 
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -119,27 +111,49 @@ void Estimator::_Recalculate()
 {
 	_EvictStaleStreams();
 
-	if (!channel_set_)
-	{
-		return;
-	}
 	if (streams_.empty())
 	{
 		outputs_.clear();
 		return;
 	}
 
+	// The channel condition is the receive-rate weighted mean of the streams' own measurements, so a
+	// stream carrying more traffic has a proportionally larger say. While no stream receives
+	// anything yet, every stream counts equally instead.
 	double total_receive_rate_bps = 0.0;
 	double total_weight = 0.0;
+	double rtt_sum = 0.0;
+	double drop_rate_sum = 0.0;
 	for (const auto& [stream_id, entry] : streams_)
 	{
 		total_receive_rate_bps += entry.input.receive_rate_bps;
 		total_weight += entry.input.weight;
+		rtt_sum += entry.input.receive_rate_bps * entry.input.rtt_ms;
+		drop_rate_sum += entry.input.receive_rate_bps * entry.input.drop_rate_percent;
+	}
+	double rtt_ms;
+	double drop_rate_percent;
+	if (total_receive_rate_bps > 0.0)
+	{
+		rtt_ms = rtt_sum / total_receive_rate_bps;
+		drop_rate_percent = drop_rate_sum / total_receive_rate_bps;
+	}
+	else
+	{
+		rtt_sum = 0.0;
+		drop_rate_sum = 0.0;
+		for (const auto& [stream_id, entry] : streams_)
+		{
+			rtt_sum += entry.input.rtt_ms;
+			drop_rate_sum += entry.input.drop_rate_percent;
+		}
+		rtt_ms = rtt_sum / static_cast<double>(streams_.size());
+		drop_rate_percent = drop_rate_sum / static_cast<double>(streams_.size());
 	}
 
 	Input channel_input;
-	channel_input.rtt_ms = rtt_ms_;
-	channel_input.drop_rate_percent = drop_rate_percent_;
+	channel_input.rtt_ms = rtt_ms;
+	channel_input.drop_rate_percent = std::min(drop_rate_percent, 100.0); // guards against rounding
 	channel_input.receive_rate_bps = total_receive_rate_bps;
 
 	double total_rate_bps;

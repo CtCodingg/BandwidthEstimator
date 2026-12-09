@@ -75,7 +75,9 @@ EventKind ParseKind(const std::string& text, size_t line_number)
 {
 	if (text == "channel")
 	{
-		return EventKind::kChannel;
+		// Recordings made before RTT and drop rate became per-stream values.
+		throw LineError("kind 'channel' is no longer supported, RTT and drop rate are recorded per stream",
+			line_number);
 	}
 	if (text == "stream")
 	{
@@ -127,8 +129,8 @@ Player::Player(std::istream& in)
 		event.step = Parse<uint64_t>(fields[0], line_number);
 		event.kind = ParseKind(fields[1], line_number);
 		event.stream.stream_id = Parse<StreamId>(fields[2], line_number);
-		event.rtt_ms = ParseDouble(fields[3], line_number);
-		event.drop_rate_percent = ParseDouble(fields[4], line_number);
+		event.stream.rtt_ms = ParseDouble(fields[3], line_number);
+		event.stream.drop_rate_percent = ParseDouble(fields[4], line_number);
 		event.stream.receive_rate_bps = ParseDouble(fields[5], line_number);
 		event.stream.weight = ParseDouble(fields[6], line_number);
 		event.stream.max_rate_bps = ParseDouble(fields[7], line_number);
@@ -148,9 +150,6 @@ void Player::Replay(Estimator& estimator) const
 	{
 		switch (event.kind)
 		{
-		case EventKind::kChannel:
-			estimator.UpdateChannel(event.rtt_ms, event.drop_rate_percent);
-			break;
 		case EventKind::kStream:
 			estimator.UpdateStream(event.stream);
 			break;

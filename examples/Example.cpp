@@ -50,7 +50,7 @@ ChannelState SimulateChannel(const std::vector<double>& send_rates_bps)
 
 void PrintHeader(size_t sender_count)
 {
-	std::printf("step    drop%%    rttMs");
+	std::printf("step    drop%%  chanRtt");
 	for (size_t i = 0; i < sender_count; ++i)
 	{
 		std::printf("  sender%zu Mbit/s", i);
@@ -94,6 +94,9 @@ void RunLive(bwe::Config config, const std::string& file_name)
 		std::numeric_limits<double>::infinity(),
 		4e6
 	};
+	// Each sender reaches the shared channel over its own access link, so the receiver measures a
+	// different RTT for each stream.
+	const std::vector<double> access_delays_ms = { 0.0, 10.0, 25.0 };
 
 	bwe::Recorder recorder(file);
 	bwe::Estimator estimator(config);
@@ -104,11 +107,8 @@ void RunLive(bwe::Config config, const std::string& file_name)
 		const ChannelState channel = SimulateChannel(send_rates_bps);
 		const std::vector<double> sent_bps = send_rates_bps;
 
-		// Receiver side: push the channel condition and each stream's measurement individually,
-		// as they would arrive in practice, not necessarily all at the same time.
-		estimator.UpdateChannel(channel.rtt_ms, channel.drop_rate_percent);
-		recorder.RecordChannel(channel.rtt_ms, channel.drop_rate_percent);
-
+		// Receiver side: push each stream's measurement, including its own RTT and drop rate,
+		// individually, as they would arrive in practice, not necessarily all at the same time.
 		for (size_t i = 0; i < sent_bps.size(); ++i)
 		{
 			bwe::StreamInput stream;
@@ -116,6 +116,8 @@ void RunLive(bwe::Config config, const std::string& file_name)
 			stream.receive_rate_bps = sent_bps[i] * (1.0 - channel.drop_rate_percent / 100.0);
 			stream.weight = weights[i];
 			stream.max_rate_bps = max_rates_bps[i];
+			stream.rtt_ms = channel.rtt_ms + access_delays_ms[i];
+			stream.drop_rate_percent = channel.drop_rate_percent;
 			estimator.UpdateStream(stream);
 			recorder.RecordStream(stream);
 		}

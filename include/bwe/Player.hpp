@@ -14,7 +14,6 @@ namespace bwe
 /// it.
 enum class EventKind
 {
-	kChannel, ///< Estimator::UpdateChannel(rtt_ms, drop_rate_percent).
 	kStream, ///< Estimator::UpdateStream(stream).
 	kRemove, ///< Estimator::RemoveStream(stream.stream_id).
 	kOutput ///< Recorder::RecordOutput(); informational only, Replay() ignores it.
@@ -24,9 +23,7 @@ enum class EventKind
 struct RecordedEvent
 {
 	uint64_t step = 0; ///< Step number written by the Recorder.
-	EventKind kind = EventKind::kChannel;
-	double rtt_ms = 0.0; ///< Valid for EventKind::kChannel.
-	double drop_rate_percent = 0.0; ///< Valid for EventKind::kChannel.
+	EventKind kind = EventKind::kStream;
 	StreamInput stream; ///< Valid for EventKind::kStream (all fields); stream_id only for
 	                    ///< EventKind::kRemove and EventKind::kOutput.
 	double estimated_rate_bps = 0.0; ///< Valid for EventKind::kOutput.
