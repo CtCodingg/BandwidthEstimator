@@ -1,4 +1,4 @@
-#include "bwe/AlgorithmFactory.hpp"
+#include "AlgorithmFactory.hpp"
 
 #include "AimdAlgorithm.hpp"
 #include "RttTrendAlgorithm.hpp"

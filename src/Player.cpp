@@ -1,6 +1,6 @@
-#include "bwe/Player.hpp"
+#include "Player.hpp"
 
-#include "bwe/Recorder.hpp"
+#include "Recorder.hpp"
 
 #include <cstddef>
 #include <limits>

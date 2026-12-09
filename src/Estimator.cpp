@@ -1,6 +1,6 @@
-#include "bwe/Estimator.hpp"
+#include "Estimator.hpp"
 
-#include "bwe/AlgorithmFactory.hpp"
+#include "AlgorithmFactory.hpp"
 
 #include <algorithm>
 #include <cmath>
